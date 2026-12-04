@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Ginkgo 叶片装饰">
+  <defs>
+    <g id="leaf">
+      <path d="M0 0c14-22 38-30 56-24-4 16-26 28-56 24z" fill="currentColor" opacity=".55"/>
+      <path d="M2-11c14 4 30 12 48 25" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".7"/>
+    </g>
+  </defs>
+  <g color="#6f8b6c">
+    <use href="#leaf" transform="translate(52 82) rotate(-18) scale(1.15)"/>
+    <use href="#leaf" transform="translate(150 46) rotate(12) scale(1.4)"/>
+    <use href="#leaf" transform="translate(238 96) rotate(-8) scale(1.05)"/>
+    <use href="#leaf" transform="translate(112 158) rotate(22) scale(1.25)"/>
+    <use href="#leaf" transform="translate(252 184) rotate(-30) scale(.95)"/>
+    <use href="#leaf" transform="translate(22 180) rotate(8) scale(.8)"/>
+  </g>
+  <g fill="none" stroke="#6f8b6c" opacity=".18">
+    <circle cx="176" cy="118" r="86"/>
+    <circle cx="176" cy="118" r="64"/>
+    <circle cx="176" cy="118" r="42"/>
+  </g>
+</svg>

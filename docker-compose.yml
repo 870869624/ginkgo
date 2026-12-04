@@ -1,0 +1,69 @@
+# 单机部署示例：默认「应用 + .env 中配置的数据库」（当前是远程 MySQL）。
+# 如需容器内的本地 MySQL，改用：docker compose --profile local-db up -d
+# 并把 .env 的 DATABASE_URL 改成 mysql://ginkgo:<密码>@db:3306/ginkgo
+# 若使用云对象存储，把 STORAGE_DRIVER 改为 s3 并填写 .env 中的 S3_* 即可，
+# 不需要启动下面的 minio 服务。
+#
+#   cp .env.example .env && 编辑 .env
+#   docker compose up -d --build
+#   docker compose exec app node scripts/init-admin.mjs --email admin@company.com
+services:
+  db:
+    image: mysql:8.0
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ginkgo
+      MYSQL_USER: ginkgo
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_root}
+      TZ: Asia/Shanghai
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD:-change_root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # DATABASE_URL 完全由 .env 提供（远程库或 --profile local-db 下的 db 服务）。
+      # 不要在这里硬编码，否则会覆盖 .env 并连到错误的库。
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      # 容器内固定 3000；宿主机端口用 APP_PORT 调整，并同步修改 Nginx 的 proxy_pass。
+      PORT: 3000
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - app-data:/app/data
+      # 若 STORAGE_DRIVER=local，视频落在这里；迁移前务必备份。
+    command: node dist/index.js
+
+  # 仅用于本地验证 S3 兼容存储（可选）：
+  # docker compose --profile s3 up -d
+  minio:
+    image: minio/minio:latest
+    profiles: ["s3"]
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:-ginkgo}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-change_me_now}
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+
+volumes:
+  mysql-data:
+  app-data:
+  minio-data:
