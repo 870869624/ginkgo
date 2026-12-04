@@ -4,7 +4,6 @@
 
 - 部署与验收说明：[国内版部署说明.md](./国内版部署说明.md)
 - 数据迁移：[docs/数据迁移方案.md](./docs/数据迁移方案.md)
-- Nginx 示例：[deploy/nginx.conf.example](./deploy/nginx.conf.example)
 
 ## 快速开始
 

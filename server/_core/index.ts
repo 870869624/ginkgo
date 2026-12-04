@@ -11,6 +11,7 @@ import { registerUploads } from "../uploadTransport";
 import { registerStorageRead } from "../storage/readRoute";
 import { assertProductionConfig, ENV } from "./env";
 import { setRuntimePort } from "./runtimePort";
+import { isSameOriginRequest } from "./sameOrigin";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -31,22 +32,13 @@ async function findAvailablePort(startPort = 3000): Promise<number> {
 
 /** 同站部署不需要 CORS；对会改变状态的请求校验 Origin，挡住跨站表单提交。 */
 function sameOriginGuard(req: express.Request, res: express.Response, next: express.NextFunction) {
-  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
-  const origin = req.headers.origin;
-  if (!origin) return next();
-
-  const forwardedHost = req.headers["x-forwarded-host"];
-  const host = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost || req.headers.host;
-  try {
-    const parsed = new URL(origin);
-    if (host && parsed.host === host) return next();
-    if (ENV.publicBaseUrl) {
-      const allowed = new URL(ENV.publicBaseUrl);
-      if (parsed.host === allowed.host) return next();
-    }
-  } catch {
-    /* 非法 Origin 直接拒绝 */
-  }
+  const ok = isSameOriginRequest({
+    method: req.method,
+    headers: req.headers,
+    remoteAddress: req.socket.remoteAddress,
+    publicBaseUrl: ENV.publicBaseUrl,
+  });
+  if (ok) return next();
   return res.status(403).json({ error: "跨站请求已被拒绝" });
 }
 

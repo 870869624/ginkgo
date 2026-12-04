@@ -37,8 +37,6 @@ fi
 
 echo
 echo "[OK] 构建完成。接下来："
-echo "  1) 把 deploy/ginkgo.service.example 复制为 /etc/systemd/system/ginkgo.service"
-echo "     按服务器实际路径修改 WorkingDirectory / EnvironmentFile / ExecStart"
-echo "  2) systemctl daemon-reload && systemctl enable --now ginkgo"
-echo "  3) curl http://127.0.0.1:3000/healthz   应返回 200"
-echo "  4) 配好 Nginx + HTTPS，把域名指到本机 3000 端口"
+echo "  1) ./ctrl.sh start    后台启动并检查健康状态"
+echo "  2) curl http://127.0.0.1:3000/healthz   应返回 200"
+echo "  3) 配好反向代理 + HTTPS，转发到本机 3000 端口（务必传 Host 头）"
