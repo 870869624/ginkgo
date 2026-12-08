@@ -4,6 +4,7 @@ import { useAuth } from '@/_core/hooks/useAuth';
 import { startLogin } from '@/const';
 import { trpc } from '@/lib/trpc';
 import { IPS,IP_IDS,type IpId } from '@shared/ipRules';
+import { newId } from '@shared/id';
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Upload,ImagePlus,Check,ChevronRight,Sparkles,FileText,Loader2,Film,ShieldCheck,Cat,Languages,BookOpen,X } from 'lucide-react';
@@ -35,7 +36,7 @@ export default function UploadDialog(){
   try{
    setBusy('正在上传原视频');const videoId=await upload(video,'video');let coverId:string|null=null;
    if(cover){setBusy('正在上传封面');coverId=await upload(cover,'cover');}
-   setBusy('正在保存作品');const result=await create.mutateAsync({id:crypto.randomUUID(),ip,episode:episode?Number(episode):null,topic:topic.trim(),scene,platform:platform as any,notes,videoId,coverId,duration});savedId=result.id;
+   setBusy('正在保存作品');const result=await create.mutateAsync({id:newId(),ip,episode:episode?Number(episode):null,topic:topic.trim(),scene,platform:platform as any,notes,videoId,coverId,duration});savedId=result.id;
    await utils.works.list.invalidate();
    if(notes.trim().length<20){setBusy('正在识别视频配音');await transcribe.mutateAsync({id:savedId});}
    setBusy('正在匹配IP文案');const generated=await generate.mutateAsync({id:savedId,overwrite:false});

@@ -13,6 +13,7 @@
  * needsInfo=true，让业务层直接产出可编辑的基础文案，且不产生任何付费调用。
  */
 import { ENV } from "../../_core/env";
+import { randomUUID } from "node:crypto";
 import type {
   InvokeParams,
   InvokeResult,
@@ -197,7 +198,7 @@ export function normalizeChatResponse(raw: unknown, fallbackModel: string): Invo
     };
   });
   return {
-    id: String(data.id ?? crypto.randomUUID()),
+    id: String(data.id ?? randomUUID()),
     created: Number(data.created ?? Math.floor(Date.now() / 1000)),
     model: String(data.model ?? fallbackModel),
     choices,

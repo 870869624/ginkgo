@@ -2,6 +2,7 @@ import { useEffect,useRef,useState } from 'react';
 import { Link,useLocation,useParams,useSearch } from 'wouter';
 import { trpc } from '@/lib/trpc';
 import { IPS,IP_IDS,type IpId } from '@shared/ipRules';
+import { newId } from '@shared/id';
 import { Button } from '@/components/ui/button';
 import { IpSymbol } from '@/components/UploadDialog';
 import { mediaUrl,uploadDirect,downloadCaption } from '@/lib/hub';
@@ -92,7 +93,7 @@ export default function Workbench(){
   try{
    const preview=await videoPoster(file);const videoId=await upload(file,'video');const cover=pendingCover.current||preview.poster;let coverId:string|null=null;
    if(cover){setBusy('正在保存视频预览');setLocalCover(URL.createObjectURL(cover));coverId=await upload(cover,'cover');}
-   setBusy('正在保存作品');const candidate=crypto.randomUUID();await create.mutateAsync({id:candidate,ip,episode:newEpisode?Number(newEpisode):null,topic:newTopic.trim()||'待识别作品',scene:'life',platform:platform as any,notes:newNotes,videoId,coverId,duration:preview.duration});saved=candidate;idRef.current=saved;setWorkId(saved);pendingCover.current=null;await utils.works.list.invalidate();
+   setBusy('正在保存作品');const candidate=newId();await create.mutateAsync({id:candidate,ip,episode:newEpisode?Number(newEpisode):null,topic:newTopic.trim()||'待识别作品',scene:'life',platform:platform as any,notes:newNotes,videoId,coverId,duration:preview.duration});saved=candidate;idRef.current=saved;setWorkId(saved);pendingCover.current=null;await utils.works.list.invalidate();
    await pipeline(saved);
   }catch(e:any){if(saved){setNotice(technicalNotice(e,'操作暂未完成，视频已保存，请重试。'));await refresh(saved).catch(()=>{});}else{setNotice(technicalNotice(e,'上传未完成，请重试。'));toast.error(e.message||'上传未完成，请重试');}}
   finally{working.current=false;setBusy('');setProgress(0);if(saved)navigate('/works/'+saved);}

@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { pipeline } from "node:stream/promises";
 import { TRPCError } from "@trpc/server";
@@ -122,7 +123,7 @@ export async function transcribeVideo(storageKey: string, workId: string) {
     }
 
     // 阿里云等厂商的原生录音识别需要可访问的地址；Whisper 兼容接口则直接用内存中的音频。
-    const audio = await storagePut(`ginkgo-audio/${workId}/${crypto.randomUUID()}.mp3`, result.stdout, "audio/mpeg");
+    const audio = await storagePut(`ginkgo-audio/${workId}/${randomUUID()}.mp3`, result.stdout, "audio/mpeg");
     audioKey = audio.key;
     const response = await transcribeAudio({
       audioBuffer: result.stdout,
