@@ -258,6 +258,40 @@ function looksLikeSchemaRejection(error: unknown) {
   return /response_format|json_schema|json schema|unknown field|invalid parameter/i.test(error.body);
 }
 
+/**
+ * 推理型模型（星辰 xing4.1、DeepSeek-R1 一类）先输出看不到的思考内容，
+ * 思考同样占用 max_tokens。预算偏小时正文会被整段挤掉，表现为
+ * finish_reason=length 或内容为空 —— 不是模型答错，而是预算不够。
+ * 这里抬预算重试一次，避免业务层收到空文案。
+ */
+const REASONING_RETRY_MAX_TOKENS = 16_000;
+
+function burnedByReasoning(result: InvokeResult): boolean {
+  const choice = result.choices?.[0];
+  if (!choice) return true;
+  if (choice.finish_reason === "length") return true;
+  const content = choice.message?.content;
+  return !(typeof content === "string" ? content.trim() : content?.length);
+}
+
+function escalateBudget(payload: Record<string, unknown>): Record<string, unknown> | null {
+  if (typeof payload.max_tokens !== "number") return null;
+  const current = payload.max_tokens;
+  const next = Math.min(Math.max(current * 4, 3_000), REASONING_RETRY_MAX_TOKENS);
+  if (next <= current) return null;
+  return { ...payload, max_tokens: next };
+}
+
+async function callLLM(payload: Record<string, unknown>, model: string): Promise<InvokeResult> {
+  let result = normalizeChatResponse(await requestWithRetry(payload), model);
+  if (!burnedByReasoning(result)) return result;
+  const retryPayload = escalateBudget(payload);
+  if (!retryPayload) return result;
+  console.warn(`[AI] 输出被思考内容挤占（max_tokens=${String(payload.max_tokens)}），提升到 ${String(retryPayload.max_tokens)} 重试一次`);
+  result = normalizeChatResponse(await requestWithRetry(retryPayload), model);
+  return result;
+}
+
 export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
   if (ENV.aiProvider === "mock") {
     if (!mockNoticeShown) {
@@ -278,12 +312,12 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
 
   let payload = buildChatPayload(params, { model, jsonMode: mode });
   try {
-    return normalizeChatResponse(await requestWithRetry(payload), model);
+    return await callLLM(payload, model);
   } catch (error) {
     if (configured === "auto" && looksLikeSchemaRejection(error)) {
       console.warn("[AI] 厂商不支持 json_schema，自动降级为提示词约束");
       payload = buildChatPayload(params, { model, jsonMode: "prompt" });
-      return normalizeChatResponse(await requestWithRetry(payload), model);
+      return await callLLM(payload, model);
     }
     throw error;
   }
@@ -300,4 +334,4 @@ export async function listLLMModels(): Promise<ModelsResponse> {
 }
 
 /** 供测试与诊断使用。 */
-export { ChatHttpError };
+export { ChatHttpError, burnedByReasoning, escalateBudget };

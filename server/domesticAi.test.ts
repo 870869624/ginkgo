@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { invokeLLM } from "./_core/llm";
-import { buildChatPayload, normalizeChatResponse, type JsonMode } from "./adapters/llm";
+import { buildChatPayload, burnedByReasoning, escalateBudget, normalizeChatResponse, type JsonMode } from "./adapters/llm";
 
 const messages = [
   { role: "system" as const, content: "你是文案助手。" },
@@ -86,5 +86,21 @@ describe("文案模型适配", () => {
     expect(parsed.needsInfo).toBe(true);
     expect(parsed.title).toBe("");
     expect(parsed.body).toBe("");
+  });
+
+  // 推理型模型（星辰 xing4.1 等）的思考内容同样吃掉 max_tokens，
+  // 预算偏小时正文会被整段挤掉，必须识别出来并抬预算重试。
+  it("识别被思考内容挤占的空输出", () => {
+    expect(burnedByReasoning({ choices: [{ index: 0, message: { role: "assistant", content: "" }, finish_reason: "length" }] })).toBe(true);
+    expect(burnedByReasoning({ choices: [{ index: 0, message: { role: "assistant", content: "" }, finish_reason: "stop" }] })).toBe(true);
+    expect(burnedByReasoning({ choices: [{ index: 0, message: { role: "assistant", content: '{"a":1}' }, finish_reason: "stop" }] })).toBe(false);
+  });
+
+  it("抬预算时不会压低也不会无限放大", () => {
+    expect(escalateBudget({ max_tokens: 600 })?.max_tokens).toBe(3_000);
+    expect(escalateBudget({ max_tokens: 2_200 })?.max_tokens).toBe(8_800);
+    expect(escalateBudget({ max_tokens: 6_000 })?.max_tokens).toBe(16_000);
+    expect(escalateBudget({ max_tokens: 16_000 })).toBeNull();
+    expect(escalateBudget({})).toBeNull();
   });
 });
